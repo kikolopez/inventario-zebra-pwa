@@ -1,0 +1,1301 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Inventario Zebra v3_4</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --panel: #0b1220;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --ok: #16a34a;
+      --warn: #eab308;
+      --err: #dc2626;
+      --accent: #38bdf8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, "Inter", sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding: 12px 12px 88px 12px; overflow-x: hidden; }
+    .phone-frame {
+      width: 100%;
+      max-width: 390px;
+      margin: 0 auto;
+      position: relative;
+    }
+    .top { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+    .kpi { background: var(--card); border-radius: 10px; padding: 10px; text-align: center; border: 1px solid var(--border); }
+    .kpi b { display: block; font-size: 26px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+    .mini-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap; }
+    .mini-title { font-size: 13px; font-weight: 700; color: var(--text); }
+    .mini-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .badge { font-size: 12px; padding: 5px 10px; border-radius: 999px; background: var(--panel); border: 1px solid var(--border); color: var(--accent); font-weight: 700; }
+    .mini-actions button { width: auto; margin-top: 0; padding: 6px 12px; font-size: 13px; }
+    label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    input, textarea, button, select { width: 100%; border-radius: 8px; border: 1px solid var(--border); padding: 10px; font-size: 15px; }
+    input, textarea, select { background: var(--panel); color: var(--text); }
+    button { background: var(--accent); color: #0b1220; font-weight: 700; border: none; cursor: pointer; margin-top: 8px; }
+    button.sec { background: #334155; color: var(--text); }
+    button.warn { background: var(--err); color: #fff; }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); gap: 8px; }
+    .tag { font-size: 12px; padding: 3px 8px; border-radius: 999px; font-weight: 700; white-space: nowrap; }
+    .ok { background: rgba(22,163,74,.2); color: #4ade80; }
+    .tr { background: rgba(234,179,8,.2); color: #facc15; }
+    .dif { background: rgba(220,38,38,.25); color: #fca5a5; }
+    .msg { font-size: 13px; color: var(--muted); margin-top: 6px; }
+    .active-selected { color: var(--text); font-weight: 500; }
+    .prev-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+    .seg { display: inline-flex; background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 3px; flex-wrap: wrap; }
+    .seg button { width: auto; margin-top: 0; padding: 7px 10px; border-radius: 8px; background: transparent; color: var(--text); font-size: 12px; }
+    .seg button.active { background: var(--accent); color: #0b1220; }
+    .empty-box { background: var(--bg); border: 1px solid var(--border); border-radius: 10px; padding: 14px; text-align: center; color: var(--muted); font-size: 13px; margin-top: 12px; }
+    .detail-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+    .detail-head .seg button { padding: 5px 10px; font-size: 12px; }
+    #loadArea { height: 120px; overflow-y: auto; resize: none; }
+    .card-mini-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .mini-toggle-btn { width: auto; margin-top: 0; padding: 5px 10px; font-size: 12px; }
+    .card.minimized .load-collapsible { display: none; }
+    .toast-zebra { position: fixed; bottom: 78px; left: 50%; transform: translateX(-50%); background: var(--card); border: 1px solid var(--accent); color: var(--text); padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 700; z-index: 60; box-shadow: 0 10px 25px rgba(0,0,0,.45); max-width: calc(100vw - 24px); text-align: center; }
+    .scan-row { display: flex; gap: 8px; align-items: stretch; }
+    .scan-row input { flex: 1; }
+    .faltantes-panel { margin-top: 10px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 10px; }
+    .faltantes-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+    .faltantes-row { display: flex; justify-content: space-between; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+    .faltantes-row:last-child { border-bottom: none; }
+    .faltantes-left { display: flex; align-items: flex-start; gap: 8px; min-width: 0; }
+    .faltantes-chk { width: 18px; height: 18px; margin: 2px 0 0 0; flex: 0 0 auto; accent-color: var(--accent); cursor: pointer; }
+    .faltantes-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .adj-btn { width: auto; margin-top: 0; padding: 4px 8px; font-size: 12px; border-radius: 6px; }
+    .search-results { margin-top: 6px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; max-height: 220px; overflow-y: auto; display: none; }
+    .search-opt { width: 100%; margin-top: 0; text-align: left; background: transparent; color: var(--text); border-radius: 0; border-bottom: 1px solid var(--border); padding: 9px 12px; font-size: 13px; font-weight: 600; }
+    .search-opt small { display: block; color: var(--muted); font-size: 11px; font-weight: 500; margin-top: 2px; }
+    .search-opt:last-child { border-bottom: none; }
+    .fab-sale {
+      position: fixed;
+      right: max(14px, calc(50% - 195px + 14px));
+      bottom: 14px;
+      z-index: 50;
+      width: auto;
+      margin-top: 0;
+      padding: 13px 18px;
+      border-radius: 999px;
+      background: var(--accent);
+      color: #0b1220;
+      font-weight: 900;
+      font-size: 14px;
+      box-shadow: 0 12px 28px rgba(0,0,0,.55);
+      border: 2px solid rgba(255,255,255,.25);
+    }
+    @media (max-width: 430px) {
+      .fab-sale { right: 14px; }
+    }
+    .fab-sale.active-mode {
+      background: #22c55e;
+      color: #052e16;
+      outline: 3px solid rgba(74,222,128,.45);
+    }
+    label[for="saldoInput"], label[for="fisicoInput"] { text-align: center; font-size: 13px; font-weight: 700; color: var(--text); }
+    #saldoInput, #fisicoInput {
+      text-align: center;
+      font-size: 32px;
+      font-weight: 800;
+      line-height: 1.1;
+      padding: 14px 8px;
+      border: 2px solid var(--border);
+      -moz-appearance: textfield;
+      appearance: textfield;
+    }
+    #saldoInput::-webkit-outer-spin-button, #saldoInput::-webkit-inner-spin-button,
+    #fisicoInput::-webkit-outer-spin-button, #fisicoInput::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    #fisicoInput { border-color: var(--accent); }
+    #saldoInput:focus, #fisicoInput:focus {
+      outline: none;
+      border-color: #facc15;
+      background: #14304d;
+      box-shadow: 0 0 0 3px rgba(250, 204, 21, .35);
+    }
+    .hist-box { display: none; margin-top: 8px; padding: 8px 10px; border: 1px solid #facc15; border-radius: 10px; background: #2a2410; }
+    .hist-box #histInfo { font-size: 14px; font-weight: 700; color: #facc15; }
+    .hist-box label { display: flex; align-items: center; gap: 10px; margin-top: 8px; font-size: 14px; color: var(--text); }
+    .hist-box input[type="checkbox"] { width: 24px; height: 24px; flex: none; margin: 0; }
+    .pw-modal { display: none; position: fixed; inset: 0; background: rgba(0,0,0,.65); z-index: 70; align-items: center; justify-content: center; padding: 16px; }
+    .pw-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 16px; width: 100%; max-width: 340px; }
+    .pw-card .pw-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 12px; }
+  </style>
+</head>
+<body>
+  <div class="phone-frame">
+    <!-- Barra superior de estado y deshacer -->
+    <div class="mini-bar">
+    <div class="mini-actions">
+      <span id="listBadge" class="badge">0 SKUs</span>
+      <button type="button" id="undoSaleBtn" class="sec" disabled>Deshacer venta</button>
+      <input id="importJsonInput" type="file" accept="application/json,.json" style="display:none;" />
+    </div>
+  </div>
+
+  <!-- KPIs principales -->
+  <div class="top">
+    <div class="kpi"><span class="msg">PENDIENTES</span><b id="kpiCat">0</b></div>
+    <div class="kpi"><span class="msg">CONTADOS</span><b id="kpiCnt">0</b></div>
+    <div class="kpi"><span class="msg">FALTANTES</span><b id="kpiDif">0</b></div>
+  </div>
+
+  <!-- Tarjeta principal de escaneo y conteo -->
+  <div class="card">
+    <div class="mini-bar" style="margin-bottom:6px;">
+      <label for="scanInput" style="margin:0;">Buscador SKU / código / nombre</label>
+      <button type="button" id="reopenSkuBtn" class="sec" style="width:auto;margin-top:0;padding:4px 9px;font-size:12px;display:none;">Reabrir (clave)</button>
+    </div>
+    <div class="scan-row">
+      <input id="scanInput" type="text" inputmode="none" autocomplete="off" autofocus placeholder="Dispara el gatillo o toca para escribir..." />
+    </div>
+    <div id="searchResults" class="search-results" role="listbox" aria-label="Resultados de búsqueda"></div>
+    <div id="activeBox" class="msg active-selected">Sin producto seleccionado.</div>
+    <div id="histBox" class="hist-box">
+      <div id="histInfo"></div>
+      <label><input type="checkbox" id="histIgnore" /> Ignorar histórico (el POS ya está regularizado)</label>
+    </div>
+    <div class="row" style="margin-top:8px;">
+      <div>
+        <label for="saldoInput">Saldo sistema</label>
+        <input id="saldoInput" type="number" step="any" value="0" />
+      </div>
+      <div>
+        <label for="fisicoInput">Conteo físico</label>
+        <input id="fisicoInput" type="number" min="0" value="0" />
+      </div>
+    </div>
+    <button id="saveBtn">Guardar conteo</button>
+    <div class="row" style="margin-top:8px;">
+      <button id="closeBtn" class="warn" style="margin-top:0;">Cerrar turno</button>
+      <button type="button" id="waBtn" class="sec" style="margin-top:0;">Faltante histórico</button>
+    </div>
+    <div class="msg" id="closeScopeHint">Cierre único: guarda lo contado, conserva el saldo de referencia y deja intactas las familias sin conteo.</div>
+
+    <!-- Panel de faltantes históricos acumulados -->
+    <div id="faltantesPanel" class="faltantes-panel" style="display:none;">
+      <div class="faltantes-head">
+        <div id="faltantesMeta" class="msg" style="margin:0;"></div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <button type="button" id="toggleAdjustLockBtn" class="sec" style="width:auto;margin-top:0;padding:5px 10px;font-size:12px;">Ajustar (clave)</button>
+          <button type="button" id="deleteSelectedFaltantesBtn" class="warn" style="width:auto;margin-top:0;padding:5px 10px;font-size:12px;">Borrar seleccionados</button>
+          <button type="button" id="copyFaltantesBtn" class="sec" style="width:auto;margin-top:0;padding:5px 10px;font-size:12px;">Copiar listado</button>
+          <button type="button" id="closeFaltantesPanelBtn" class="sec" style="width:auto;margin-top:0;padding:5px 10px;font-size:12px;">Cerrar</button>
+        </div>
+      </div>
+      <div id="faltantesList"></div>
+    </div>
+    <div id="statusMsg" class="msg"></div>
+  </div>
+
+  <!-- Carga rápida de listas -->
+  <div class="card" id="loadCard">
+    <div class="card-mini-head">
+      <label for="loadArea" style="margin:0;"><strong style="color:var(--text);font-size:14px;font-weight:800;">Cargar lista</strong></label>
+      <button type="button" id="toggleLoadCardBtn" class="sec mini-toggle-btn" style="display:none;">Expandir</button>
+    </div>
+    <div class="load-collapsible" style="margin-top:4px;">
+      <textarea id="loadArea" rows="3" placeholder="Pegar listado aquí..."></textarea>
+      <div class="row">
+        <button id="loadMergeBtn" class="sec">Agregar / actualizar</button>
+        <button id="loadReplaceBtn" class="sec">Reemplazar todo</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Consulta de cierres anteriores por familia -->
+  <section class="card" id="prevConsultCard">
+    <div class="prev-head">
+      <div>
+        <div style="font-size:13px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;">CONSULTA CONTEO ANTERIOR</div>
+        <div id="prevMeta" class="msg" style="margin-top:2px;">Sin conteo guardado aún.</div>
+      </div>
+      <div class="seg" style="gap:4px;">
+        <button type="button" id="prevScopeTotal" class="active">Todos</button>
+        <button type="button" id="prevScopeCigarros">Cigarros</button>
+        <button type="button" id="prevScopeEnergeticas">Energéticas</button>
+        <button type="button" id="prevScopeVapers">Vapers</button>
+      </div>
+      <div class="seg">
+        <button type="button" id="prevFilterAll">Todos estado</button>
+        <button type="button" id="prevFilterPending" class="active">Con dif/pend</button>
+      </div>
+    </div>
+    <input id="prevSearch" type="search" placeholder="Buscar SKU o producto..." style="margin-top:12px;" />
+    <div id="prevList">
+      <div class="empty-box">Al terminar un turno, aquí quedará la consulta del conteo anterior con su fecha.</div>
+    </div>
+  </section>
+
+  <!-- Detalle del turno activo -->
+  <div class="card">
+    <div class="detail-head">
+      <div class="msg" style="margin:0;">Detalle del turno</div>
+      <div class="seg" role="group" aria-label="Filtro detalle del turno">
+        <button type="button" id="detailFilterPending">Pendientes</button>
+        <button type="button" id="detailFilterDiff" class="active">Diferencias</button>
+        <button type="button" id="detailFilterAll">Todos</button>
+      </div>
+    </div>
+    <div id="listBox" class="detail-scroll"></div>
+  </div>
+
+  <!-- Exportar / Importar JSON -->
+  <div class="card" id="ioFooterCard">
+    <div class="mini-title" style="margin-bottom:8px;">Base de datos</div>
+    <div class="row" style="margin-top:0;">
+      <button type="button" id="exportJsonBtn" class="sec" style="margin-top:0;">Exportar</button>
+      <button type="button" id="importJsonBtn" class="sec" style="margin-top:0;">Importar</button>
+    </div>
+  </div>
+    <!-- Botón flotante de venta rápida -->
+    <button type="button" id="fabSaleBtn" class="fab-sale" title="Activar/desactivar modo venta (cada pistoleo marca 1 venta)">+ venta</button>
+  </div>
+
+  <!-- Modal de clave para reapertura y ajustes -->
+  <div id="pwModal" class="pw-modal">
+    <div class="pw-card">
+      <div id="pwMsg" style="font-weight:700;margin-bottom:8px;">Clave</div>
+      <input id="pwInput" type="password" autocomplete="off" placeholder="Clave" style="text-align:center;font-size:22px;" />
+      <div class="pw-actions">
+        <button type="button" id="pwCancel" class="sec">Cancelar</button>
+        <button type="button" id="pwOk">Aceptar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const KEY_STATE = "inv_zebra_estado_v1";
+    const KEY_PREV = "inv_zebra_anterior_v1";
+    const KEY_PREV_SCOPES = "inv_zebra_anterior_familias_v1";
+    const KEY_LEGACY_PREV = "sckuba_conteo_anterior_v1";
+    const KEY_FALTANTES_ACC = "inv_zebra_faltantes_acumulados_v1";
+    const KEY_FALTANTES_DISMISSED = "inv_zebra_faltantes_borrados_v1";
+    const KEY_FALTANTES_APPLIED_CLOSES = "inv_zebra_faltantes_cierres_aplicados_v1";
+    const KEY_FALTANTES_ADJUSTMENTS = "inv_zebra_faltantes_ajustes_v1";
+    const CLAVE_BORRAR_FALTANTES = "1234";
+
+    const el = (id) => document.getElementById(id);
+
+    const BASE_CATALOG_146 = [
+      ["130583","78028067","Lucky Strike Red HL20 LEP",0,["78000124"]],
+      ["130584","78028074","Lucky Strike Blue Azul HL20 LEP",0,["78000285"]],
+      ["170995","78029590","Marlboro Red KS Box 20",0,[]],
+      ["171575","78024410","Marlboro Touch Caps 20",0,[]],
+      ["172641","78024717","Lucky Strike Wild HL20 LEP",0,[]],
+      ["172970","78024915","Marlboro Summer Zest Box 20",0,[]],
+      ["173081","78024878","Lucky Strike ClickyRoll HL20 LEP",0,[]],
+      ["173083","78024892","Lucky Strike Crush SL94 20s",0,[]],
+      ["173171","7803800003102","Lucky Strike Galpao",0,[]],
+      ["173172","7803800003096","Lucky Strike Rolling Tobacco",0,[]],
+      ["173330","78025240","Lucky Strike Fresh Twist 20 200Sl94ClPP",0,[]],
+      ["173488","78025219","Kent Ikon Mix 20 200",0,[]],
+      ["174387","78025318","Kent Boost UP 20s RC",0,[]],
+      ["174388","78025295","Kent Switch UP 20s RC",0,[]],
+      ["174389","78025271","Kent Blue UP 20s RC",0,[]],
+      ["174390","78025332","Kent Silver UP 20s RC",0,[]],
+      ["174391","78025288","Kent White UP 20s RC",0,[]],
+      ["174973","78025059","Pall Mall Boost XL HL20",0,[]],
+      ["175613","78026216","Marlboro Crafted Red Box 20 Unidades",0,[]],
+      ["175615","78026230","Marlboro Crafted Blue Box 20 Unidades",0,[]],
+      ["176375","78026414","Kent Neo Rose HL20",0,[]],
+      ["176376","78026438","Kent Neo Tropic HL20",0,[]],
+      ["176482","78019317","Lucky Strike Red 20, Sin Aditivos",0,[]],
+      ["176483","78019324","Lucky Strike Blue 20, Sin Aditivos",0,[]],
+      ["176512","78025035","Pall Mall Click On 20s Xl",0,[]],
+      ["177007","78026384","Kent Neo B2K Azul DS20s",0,[]],
+      ["177988","78026513","Lucky Strike Sin Aditivos Blue 20Un Cebada",0,[]],
+      ["178020","78027145","Marlboro Forest Mist Ks Box 12un",0,[]],
+      ["178021","78027152","Marlboro Garden Zing Ks Box 12un",0,[]],
+      ["178479","78028791","Lucky Strike Compact Spearmint 20s",0,[]],
+      ["178480","78028814","Lucky Strike Compact RedBerry 20s HL",0,[]],
+      ["178849","78028043","Pall Mall Blue XL 20s",0,[]],
+      ["178850","78028050","Pall Mall Silver XL 20s",0,[]],
+      ["178851","78028036","Pall Mall Red XL 20s",0,[]],
+      ["179117","78026476","Pall Mall Exact Azul 18",0,["78031258"]],
+      ["179639","78028852","Marlboro Blossom Fusion Box 20",0,[]],
+      ["179714","78029071","Pall Mall Sunrise XL20s",0,[]],
+      ["180613","78028531","Pall Mall Exacto Red 18",0,["78031265"]],
+      ["181323","78030442","Lucky Strike Eclipse 20s",0,[]],
+      ["182428","78030459","Marlboro Crafted Ice Breeze Xl Box 20",0,[]],
+      ["182435","78031135","Kent Actron 20s HL KS83",0,[]],
+      ["193165","78033450","Lucky Strike Amber 20U",0,[]],
+      ["195871","78034167","Pall Mall Artic 18s CT",0,[]],
+      ["195872","78034150","Pall Mall Bloom 18s CT",0,[]],
+      ["196533","78031883","Kent Neo Splash 20s",0,[]],
+      ["198316","78034235","Marlboro Prime Touch Box 20",0,[]],
+      ["199282","78034174","Pall Mall Spritz XL 20s",0,[]],
+      ["131766","9002490100070","Red Bull 250ml",0,[]],
+      ["143574","9002490206710","Red Bull Sugar Free 250ml",0,["9002490214852"]],
+      ["146161","9002490221010","Red Bull 355ml",0,[]],
+      ["146218","0070847009511","Monster Energy 473ml",0,[]],
+      ["146220","0070847009559","Monster Ripper 473ml",0,["0070847895268"]],
+      ["146610","90415319","Red Bull Blue Edition 250ml",0,[]],
+      ["149041","0070847021964","Monster Ultra 473ml",0,[]],
+      ["170373","90424496","Red Bull Yellow 250ml",0,[]],
+      ["171337","9002490235468","Red Bull Sugar Free 355ml",0,[]],
+      ["172216","9002490238841","Red Bull 473ml",0,[]],
+      ["174547","0070847035206","Monster Paradise 473ml",0,["5060639127375"]],
+      ["174794","0070847035800","Monster Mango Loco 473ml",0,[]],
+      ["175007","90446245","Red Bull Purple Acai 250ml",0,[]],
+      ["175755","90446849","Red Bull Sandia 250ml",0,[]],
+      ["177772","0070847033219","Monster Energy S.A 473ml",0,[]],
+      ["178244","0070847031406","Monster Ultra Gold 473ml",0,[]],
+      ["178375","90453823","Red Bull Sugar free 473ml",0,[]],
+      ["179986","90454707","Red Bull Green 250ml",0,[]],
+      ["181449","0070847896562","Monster Aussie Lemon 473ml",0,[]],
+      ["184249","7798422620137","Monster Green Zero 473ml",0,[]],
+      ["184252","7798422620168","Monster Ultra Peachy 473ml",0,[]],
+      ["185823","90474507","Red Bull Zero 250ml",0,[]],
+      ["191651","9002490285289","Red Bull Pomelo Floral 250ml",0,["90486074"]],
+      ["193127","7798422620199","Monster Pipeline Punch 473 ml",0,[]],
+      ["196586","90496424","Red Bull Manz Jeng 250ml",0,[]],
+      ["196587","90496462","Red Bull Manz Jeng S/A 250ml",0,[]],
+      ["196588","90496325","Red Bull Zero 355ml",0,[]],
+      ["185624","78031708","Vapo Vuse GO 1000 GRAPE ICE CN",0,[]],
+      ["185625","78031692","Vapo Vuse GO 1000 CREAMY TOBACCO CN",0,[]],
+      ["185629","78031739","Vapo Vuse GO 1000 WATERMELON ICE V3 CN",0,[]],
+      ["185630","78031678","Vapo Vuse GO 1000 BERRY BLEND V3 CN",0,[]],
+      ["185633","78031715","Vapo Vuse GO 1000 MINT ICE CN",0,[]],
+      ["185634","78031586","Vapo Vuse Go 5000 Grape Ice Cn",0,[]],
+      ["185636","78031593","Vapo Vuse Go 5000 Mango Ice V3 Cn",0,[]],
+      ["185640","78031630","Vapo Vuse Go 5000 Watermelon Ice V3 Cn",0,[]],
+      ["185641","78031555","Vapo Vuse Go 5000 Berry Blend V3 Cn",0,[]],
+      ["185644","78031609","Vapo Vuse Go 5000 Mint Ice Cn",0,[]],
+      ["185665","6932467630800","Vapo Arandano Ice CN Oxbar 2200 puffs",0,[]],
+      ["185666","6932467630855","Vapo Uva Ice CN Oxbar 2200 puffs",0,[]],
+      ["185667","6932467630848","Vapo Menta Tropical CN Oxbar 2200 puffs",0,["6932467602043"]],
+      ["185668","6932467630831","Vapo Durazno Ice CN Oxbar 2200 puffs",0,[]],
+      ["190189","78032750","Vapo Vuse Go 1000 Green Apple CN",0,[]],
+      ["190190","78033481","Vapo Vuse Go 1000 Raspberry C/N",0,[]],
+      ["190191","78032705","Vapo Vuse Go 5000 Green Apple CN",0,[]],
+      ["190192","78033474","Vapo Vuse Go 5000 Raspberry C-N",0,[]],
+      ["191022","78033689","Vapo Vuse GO 3000 Mint Ice CN",0,[]],
+      ["191024","78033719","Vapo Vuse GO 3000 Watermelon Ice CN",0,[]],
+      ["191025","78033795","Vapo Vuse GO 3000 Raspberry CN",0,[]],
+      ["191026","78033788","Vapo Vuse GO 3000 Green Apple CN",0,[]],
+      ["191027","78033726","Vapo Vuse GO 3000 Strawberry Ice CN",0,[]],
+      ["191028","78033696","Vapo Vuse GO 3000 Grape Ice CN",0,[]],
+      ["193610","78032774","Vapo Vuse GO 1000 Blueberry Ice C/N",0,[]],
+      ["193611","78033740","Vapo Vuse GO 3000 Blueberry Ice C/N",0,[]],
+      ["194360","78032910","Vapo Vuse GO 8000 Berry Blend",0,[]],
+      ["194361","78032859","Vapo Vuse GO 8000 Grape Ice",0,[]],
+      ["194362","78032873","Vapo Vuse GO 8000 Mint Ice",0,[]],
+      ["194363","78032811","Vapo Vuse GO 8000 Raspberry",0,["78033498"]],
+      ["194364","78032897","Vapo Vuse GO 8000 Watermelon Ice",0,[]],
+      ["195559","78034266","Vuse 1000 Berry Blend 1 Pod",0,["78034532"]],
+      ["195560","78034280","Vuse 1000 Blueberry Ice 1 Pod",0,["78034556"]],
+      ["195562","78034297","Vuse 1000 Creamy Tobacco 1 Pod",0,["78034563"]],
+      ["195564","78034259","Vuse 1000 Grape Ice 1 Pod",0,["78034518"]],
+      ["195566","78034273","Vuse 1000 Green Apple 1 Pod",0,["78034549"]],
+      ["195567","78034242","Vuse 1000 Mint Ice 1 Pod",0,["78034501"]],
+      ["195568","78034327","Vuse 1000 Berry Blend 2 Pods",0,[]],
+      ["195570","78034341","Vuse 1000 Blueberry Ice 2 Pods",0,[]],
+      ["195571","78034310","Vuse 1000 Grape Ice 2 Pods",0,[]],
+      ["195574","78034334","Vuse 1000 Green Apple 2 Pods",0,[]],
+      ["195575","78034303","Vuse 1000 Mint Ice 2 Pods",0,[]],
+      ["195577","78034358","Vuse Kit 1000 Grape Ice",0,[]],
+      ["197509","6941821742158","Fume Pro 30K White Grape",0,[]],
+      ["197511","6941821742240","Fume Pro 30K Polar Ice",0,[]],
+      ["197513","6941821742172","Fume Pro 30K Strawberry Banana",0,[]],
+      ["197540","6941821739011","Flix Echobox 12K Spring Mint",0,[]],
+      ["197541","6941821739073","Flix Echobox 12K Cherry Black",0,[]],
+      ["197542","6941821739066","Flix Echobox 12K Strawberry Water",0,[]],
+      ["197543","6941821738991","Flix Echobox 12K Grape Ice",0,[]],
+      ["201137","6932467602036","Vaporizador Oxbar Mini Sandia 2200 Puffs",0,["6932467630886"]],
+      ["202226","6977587615153","Vapo NEXBAR 10K Blueberry Raspberry",0,[]],
+      ["202227","6977587615146","Vapo NEXBAR 10K Strawberry Mango",0,[]],
+      ["202676","6932467630817","Vaper Oxbar Uva Manzana Mc 2200 Puffs",0,[]],
+      ["203001","6977587615092","Vapo NEXBAR 10K Watermelon Ice",0,[]],
+      ["203426","6977587615122","Vaper Nexbar Grape Ice 10000 Puffs",0,[]],
+      ["203840","6977587615108","Vapo Nexbar Blue Razz Ice 10000 Puffs",0,[]],
+      ["204870","6977587615115","Vaper Nexbar Cool Mint 10000 Puffs",0,[]],
+      ["205960","6977587615139","Vaper Nexbar Strawberry Ice 10000Puffs",0,[]],
+      ["206255","6932467663501","Vaper Oxbar Mini Limonada Arandano 2200p",0,[]],
+      ["206296","6932467630909","Vaper Oxbar Mini Mango Piña 2200 Puffs",0,[]],
+      ["208663","6978818930083","Wotofo Nano Watermelon Ice 1000 Puffs",0,[]],
+      ["209021","6978818930120","Wotofo Nano Grape Apple 1000 Puffs",0,[]],
+      ["209022","6978818930137","Wotofo Nano Piña Colada 1000 Puffs",0,[]],
+      ["209023","6978818930144","Wotofo Nano Grape Ice 1000 Puffs",0,[]],
+      ["210255","6978818935095","Vapo Nexbar 25K Strawberry Kiwi",0,[]],
+      ["210257","6978818935132","Vapo Nexbar 25K Peach Mango Watermelon",0,[]],
+      ["210722","6978818935101","Vapo NEXBAR 25K Blueberry Raspberry",0,[]],
+      ["210724","6978818935071","Vapo Nexbar 25K Grape Ice",0,[]],
+      ["211019","6978818935118","Vapo Nexbar 25K Blue Razz Ice",0,[]],
+      ["211048","78033610","Vuse Pro One",0,[]],
+      ["211605","6971131744672","Nexpod Kit Recarga 5K Grape Ice",0,[]]
+    ];
+
+    let toastTimeout = null;
+
+    function showToast(msg) {
+      let t = document.getElementById("zebraToast");
+      if (!t) {
+        t = document.createElement("div");
+        t.id = "zebraToast";
+        t.className = "toast-zebra";
+        document.body.appendChild(t);
+      }
+      t.textContent = msg;
+      t.style.display = "block";
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => { t.style.display = "none"; }, 2600);
+    }
+
+    function writeStorageSafe(key, valueStr) {
+      try {
+        localStorage.setItem(key, valueStr);
+        return true;
+      } catch (err) {
+        console.error("Storage write error:", key, err);
+        showToast("No se pudo guardar en memoria local. Exporta JSON.");
+        if (el("statusMsg")) el("statusMsg").textContent = `Error guardando (${key}). Respalda con Exportar JSON.`;
+        return false;
+      }
+    }
+
+    function readStorageSafe(key, fallback) {
+      try {
+        const raw = localStorage.getItem(key);
+        if (raw === null) return fallback;
+        return JSON.parse(raw);
+      } catch (err) {
+        console.error("Storage read error:", key, err);
+        return fallback;
+      }
+    }
+
+    let state = { inicio: new Date().toISOString(), items: {}, loadedListCount: 0 };
+    let loadedFromStorage = false;
+    const savedState = readStorageSafe(KEY_STATE, null);
+    if (savedState && typeof savedState === "object" && savedState.items && Object.keys(savedState.items).length > 0) {
+      state = savedState;
+      loadedFromStorage = true;
+    }
+    if (!loadedFromStorage) {
+      for (const [sku, code, name, saldo, extraCodes] of BASE_CATALOG_146) {
+        state.items[sku] = { sku, code, extraCodes: extraCodes || [], name, saldo, fisico: null, ventas: 0, cerradoEnTurno: false };
+      }
+    }
+
+    let selectedSku = null;
+    let prevMode = "pending";
+    let prevScope = "total";
+    let detailMode = "diff";
+    let saleModeActive = false;
+    let activeFamilyLock = null;
+    let lastClosedSku = null;
+    let saleUndoStack = [];
+    let loadedListCount = Number(state.loadedListCount || 0);
+    const CATALOG_ORDER_INDEX = new Map(BASE_CATALOG_146.map(([sku], idx) => [String(sku), idx]));
+    let historyAdjustUnlocked = false;
+    let faltantesAcumulados = [];
+    let dismissedFaltantesSkus = new Set();
+    let selectedFaltantesKeys = new Set();
+    let appliedCloseKeys = new Set();
+    let historyAdjustments = {};
+
+    function sanitizeFaltantesList(list) {
+      if (!Array.isArray(list)) return [];
+      const map = new Map();
+      for (const r of list) {
+        if (!r || !r.sku) continue;
+        const key = String(r.sku);
+        const qty = Math.max(0, Math.round(Number(r.cantidad) || 0));
+        if (!Number.isFinite(qty) || qty <= 0) continue;
+        const prev = map.get(key);
+        map.set(key, {
+          sku: key,
+          name: r.name || prev?.name || key,
+          cantidad: (prev?.cantidad || 0) + qty,
+          ignorar: Boolean(r.ignorar ?? prev?.ignorar),
+          etiqueta: "PERDIDA",
+          cierre: "PERDIDA",
+          fecha: r.fecha || prev?.fecha || ""
+        });
+      }
+      return Array.from(map.values());
+    }
+
+    faltantesAcumulados = sanitizeFaltantesList(readStorageSafe(KEY_FALTANTES_ACC, []));
+    const rawDismissed = readStorageSafe(KEY_FALTANTES_DISMISSED, []);
+    if (Array.isArray(rawDismissed)) dismissedFaltantesSkus = new Set(rawDismissed.map(String));
+    const rawAppliedCloses = readStorageSafe(KEY_FALTANTES_APPLIED_CLOSES, []);
+    if (Array.isArray(rawAppliedCloses)) appliedCloseKeys = new Set(rawAppliedCloses.map(String));
+    const rawAdj = readStorageSafe(KEY_FALTANTES_ADJUSTMENTS, {});
+    if (rawAdj && typeof rawAdj === "object") historyAdjustments = rawAdj;
+
+    function saveFaltantesAcumulados() {
+      faltantesAcumulados = sanitizeFaltantesList(faltantesAcumulados);
+      return (
+        writeStorageSafe(KEY_FALTANTES_ACC, JSON.stringify(faltantesAcumulados)) &&
+        writeStorageSafe(KEY_FALTANTES_DISMISSED, JSON.stringify(Array.from(dismissedFaltantesSkus))) &&
+        writeStorageSafe(KEY_FALTANTES_APPLIED_CLOSES, JSON.stringify(Array.from(appliedCloseKeys))) &&
+        writeStorageSafe(KEY_FALTANTES_ADJUSTMENTS, JSON.stringify(historyAdjustments))
+      );
+    }
+
+    function lockHistoryAdjustModule(silent = true) {
+      historyAdjustUnlocked = false;
+      syncHistoryLockButton();
+      if (!silent) showToast("Módulo de ajuste bloqueado.");
+    }
+
+    function syncHistoryLockButton() {
+      const btn = el("toggleAdjustLockBtn");
+      if (!btn) return;
+      btn.textContent = historyAdjustUnlocked ? "Bloquear ajuste" : "Ajustar (clave)";
+      btn.className = historyAdjustUnlocked ? "warn" : "sec";
+      btn.style.cssText = "width:auto;margin-top:0;padding:5px 10px;font-size:12px;";
+    }
+
+    function saveState() {
+      return writeStorageSafe(KEY_STATE, JSON.stringify(state));
+    }
+
+    function getItemFamily(it) {
+      const name = String(it?.name || "").toLowerCase();
+      if (name.includes("vapo") || name.includes("vaper") || name.includes("pod") || name.includes("vuse") || name.includes("fume") || name.includes("flix") || name.includes("wotofo") || name.includes("nexpod")) {
+        return "vapers";
+      }
+      if (name.includes("red bull") || name.includes("monster")) return "energeticas";
+      return "cigarros";
+    }
+
+    function getPackRule(it) {
+      const fam = getItemFamily(it);
+      const name = String(it?.name || "").toLowerCase();
+      if (fam === "vapers") return { pack: 1, familia: "Vape/Pod" };
+      if (fam === "energeticas") {
+        if (name.includes("red bull")) {
+          return name.includes("473")
+            ? { pack: 6, compraPack: 12, familia: "Red Bull 473ml" }
+            : { pack: 6, compraPack: 24, familia: "Red Bull 250/355ml" };
+        }
+        return { pack: 6, compraPack: 6, familia: "Monster 473ml" };
+      }
+      if (/\b12\b|12un|12s|box 12/.test(name)) return { pack: 12, familia: "Cajetilla 12" };
+      if (/\b10\b|10s|10u/.test(name)) return { pack: 20, familia: "Cajetilla 10 (pack 20)" };
+      return { pack: 10, familia: "Cajetilla 20 (pack 10)" };
+    }
+
+    function pendingLossFor(sku) {
+      const r = faltantesAcumulados.find((x) => String(x.sku) === String(sku));
+      return r && !r.ignorar ? (Number(r.cantidad) || 0) : 0;
+    }
+
+    function getFamilyLabel(fam) {
+      if (fam === "cigarros") return "Cigarros";
+      if (fam === "energeticas") return "Energéticas";
+      if (fam === "vapers") return "Vapers";
+      return "Todos";
+    }
+
+    function getClosedFamilies() {
+      const counts = { cigarros: 0, energeticas: 0, vapers: 0 };
+      for (const it of Object.values(state.items || {})) {
+        if (it?.cerradoEnTurno) {
+          const fam = getItemFamily(it);
+          counts[fam] = (counts[fam] || 0) + 1;
+        }
+      }
+      return counts;
+    }
+
+    function detectActiveFamilyFromTurn() {
+      const closedCounts = getClosedFamilies();
+      const openActivity = { cigarros: 0, energeticas: 0, vapers: 0 };
+      for (const it of Object.values(state.items || {})) {
+        if (it?.cerradoEnTurno) continue;
+        if ((it.fisico !== null && it.fisico !== undefined) || (Number(it.ventas) || 0) > 0) {
+          const fam = getItemFamily(it);
+          openActivity[fam] = (openActivity[fam] || 0) + 1;
+        }
+      }
+      const openFams = Object.entries(openActivity).filter(([, n]) => n > 0).map(([k]) => k);
+      // Sin cierres ni conteos de esa familia: se libera (p. ej. tras Reemplazar o reabrir)
+      if (activeFamilyLock && !(closedCounts[activeFamilyLock] > 0 || openActivity[activeFamilyLock] > 0)) {
+        activeFamilyLock = null;
+      }
+      // Si ahora se trabaja una sola familia distinta, el foco pasa a esa (así el aviso no se repite en cada pistoleo)
+      if (activeFamilyLock && openActivity[activeFamilyLock] === 0 && openFams.length === 1) {
+        activeFamilyLock = openFams[0];
+        return activeFamilyLock;
+      }
+      if (activeFamilyLock) return activeFamilyLock;
+      const famsWithClosed = Object.entries(closedCounts).filter(([, n]) => n > 0).map(([k]) => k);
+      if (famsWithClosed.length === 1 && openFams.length === 0) {
+        activeFamilyLock = famsWithClosed[0];
+        return activeFamilyLock;
+      }
+      return activeFamilyLock;
+    }
+
+    function askPassword(message) {
+      return new Promise((resolve) => {
+        const modal = el("pwModal");
+        const input = el("pwInput");
+        el("pwMsg").textContent = message;
+        input.value = "";
+        modal.style.display = "flex";
+        setTimeout(() => input.focus(), 50);
+        const done = (ok) => {
+          const value = input.value;
+          modal.style.display = "none";
+          el("pwOk").onclick = null;
+          el("pwCancel").onclick = null;
+          input.onkeydown = null;
+          resolve(ok ? value : null);
+        };
+        el("pwOk").onclick = () => done(true);
+        el("pwCancel").onclick = () => done(false);
+        input.onkeydown = (e) => {
+          if (e.key === "Enter") done(true);
+          if (e.key === "Escape") done(false);
+        };
+      });
+    }
+
+    async function reopenClosedSkuWithPassword(it) {
+      if (!it) return false;
+      const clave = await askPassword(`SKU ${it.sku} está cerrado. Clave para reabrir:`);
+      if (clave === null) return false;
+      if (clave !== CLAVE_BORRAR_FALTANTES) {
+        showToast("Clave incorrecta. El SKU sigue cerrado.");
+        return false;
+      }
+      it.cerradoEnTurno = false;
+      activeFamilyLock = null;
+      lastClosedSku = null;
+      selectedSku = it.sku;
+      el("activeBox").textContent = `Seleccionado: ${it.name}`;
+      el("saldoInput").value = it.saldo;
+      el("fisicoInput").value = it.fisico ?? ((Number(it.saldo) || 0) - pendingLossFor(it.sku));
+      saveState();
+      render();
+      showToast(`Reabierto ${it.sku} (${getFamilyLabel(getItemFamily(it))}).`);
+      el("fisicoInput")?.focus();
+      el("fisicoInput")?.select();
+      return true;
+    }
+
+    function evalItem(it) {
+      if (it.fisico === null || it.fisico === undefined) {
+        return { estado: "PEND", cierre: "PENDIENTE", diff: 0, diffBase: null, packInfo: getPackRule(it) };
+      }
+      const saldo = (Number(it.saldo) || 0) - pendingLossFor(it.sku);
+      const fisico = Number(it.fisico) || 0;
+      const ventas = Number(it.ventas) || 0;
+      const packInfo = getPackRule(it);
+      const diff = (fisico + ventas) - saldo;
+      if (diff < 0) return { estado: "PERDIDA", cierre: "PERDIDA", diff, diffBase: diff, packInfo };
+      if (diff > 0) return { estado: "FALTA_TRANSFERIR", cierre: "CONFIRMAR_BODEGA", diff, diffBase: diff, packInfo };
+      return { estado: "OK", cierre: "OK", diff: 0, diffBase: 0, packInfo };
+    }
+
+    function buildCloseSnapshotItem(it) {
+      const saldo = Number(it.saldo) || 0;
+      const fisico = it.fisico === null || it.fisico === undefined ? null : Number(it.fisico) || 0;
+      const ventas = Number(it.ventas) || 0;
+      const ev = evalItem(it);
+      const diffBase = fisico === null ? null : (fisico + ventas) - saldo;
+      const packInfo = ev.packInfo;
+      const packNota = `${packInfo.familia} (pack ${packInfo.pack}${packInfo.compraPack ? `, compra ${packInfo.compraPack}` : ""})`;
+      return { ...it, saldo, fisico, ventas, diffBase, diffEvaluado: ev.diff, estadoEvaluado: ev.estado, cierreEvaluado: ev.cierre, packInfo, packNota };
+    }
+
+    function upsertFaltantesFromItems(items, fechaIso, closeTag = "") {
+      const fechaTxt = new Date(fechaIso || Date.now()).toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+      let changed = false;
+      for (const it of Object.values(items || {})) {
+        const ev = evalItem(it);
+        if (ev.cierre !== "PERDIDA") continue;
+        const qty = Math.abs(Number(ev.diff) || 0);
+        const key = String(it.sku);
+        const eventId = closeTag ? `${closeTag}:${key}` : "";
+        if (eventId && appliedCloseKeys.has(eventId)) continue;
+        if (eventId) appliedCloseKeys.add(eventId);
+        dismissedFaltantesSkus.delete(key);
+        const idx = faltantesAcumulados.findIndex((r) => String(r.sku) === key);
+        if (idx >= 0) {
+          faltantesAcumulados[idx] = { ...faltantesAcumulados[idx], cantidad: (Number(faltantesAcumulados[idx].cantidad) || 0) + qty, fecha: fechaTxt };
+        } else {
+          faltantesAcumulados.push({ sku: key, name: it.name || key, cantidad: qty, ignorar: false, etiqueta: "PERDIDA", cierre: "PERDIDA", fecha: fechaTxt });
+        }
+        changed = true;
+      }
+      if (changed || closeTag) saveFaltantesAcumulados();
+    }
+
+    function getAllAccumulatedFaltantes() {
+      const map = new Map();
+      for (const r of faltantesAcumulados) {
+        const key = String(r.sku);
+        if (dismissedFaltantesSkus.has(key)) continue;
+        map.set(key, { sku: key, name: r.name || key, cantidad: Number(r.cantidad) || 0, fecha: r.fecha || "", fromOpenTurn: false });
+      }
+      const fechaActual = new Date().toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+      for (const it of Object.values(state.items || {})) {
+        if (it?.cerradoEnTurno) continue;
+        const ev = evalItem(it);
+        if (ev.cierre !== "PERDIDA") continue;
+        const key = String(it.sku);
+        if (dismissedFaltantesSkus.has(key)) continue;
+        if (!map.has(key)) {
+          map.set(key, { sku: key, name: it.name || key, cantidad: Math.abs(Number(ev.diff) || 0), fecha: fechaActual, fromOpenTurn: true });
+        }
+      }
+      return Array.from(map.values());
+    }
+
+    function applyPendingLossDelta(sku, delta, reason = "ajuste-manual") {
+      if (!historyAdjustUnlocked) { showToast("Desbloquea el módulo con clave primero."); return false; }
+      const d = Math.trunc(Number(delta));
+      if (!Number.isFinite(d) || d === 0) return false;
+      const key = String(sku);
+      const idx = faltantesAcumulados.findIndex((r) => String(r.sku) === key);
+      if (idx < 0) { showToast("Solo se ajustan faltantes ya registrados en el histórico."); return false; }
+      const current = idx >= 0 ? faltantesAcumulados[idx] : null;
+      const currentQty = Math.max(0, Number(current?.cantidad) || 0);
+      const nextQty = Math.max(0, currentQty + d);
+      const fechaTxt = new Date().toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+      if (nextQty <= 0) {
+        if (idx >= 0) faltantesAcumulados.splice(idx, 1);
+        dismissedFaltantesSkus.add(key);
+        selectedFaltantesKeys.delete(key);
+      } else {
+        dismissedFaltantesSkus.delete(key);
+        const rec = { sku: key, name: current?.name || state.items[key]?.name || key, cantidad: nextQty, ignorar: Boolean(current?.ignorar), etiqueta: "PERDIDA", cierre: "PERDIDA", fecha: fechaTxt };
+        if (idx >= 0) faltantesAcumulados[idx] = rec;
+        else faltantesAcumulados.push(rec);
+      }
+      historyAdjustments[key] = { delta: nextQty - currentQty, requestedDelta: d, nextQty, reason, at: new Date().toISOString() };
+      saveFaltantesAcumulados();
+      render();
+      renderFaltantesPanel(true);
+      showToast(`Ajuste ${key}: pendiente -${nextQty}`);
+      return true;
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
+    }
+
+    function renderFaltantesPanel(forceOpen = false) {
+      const panel = el("faltantesPanel");
+      const listEl = el("faltantesList");
+      const metaEl = el("faltantesMeta");
+      if (!panel || !listEl || !metaEl) return;
+      syncHistoryLockButton();
+      const list = getAllAccumulatedFaltantes();
+      const fechaHora = new Date().toLocaleString("es-CL", { dateStyle: "short", timeStyle: "short" });
+      const lockTxt = historyAdjustUnlocked ? "EDICIÓN DESBLOQUEADA" : "Solo lectura";
+      metaEl.textContent = `Acumulados: ${list.length} · Sel: ${selectedFaltantesKeys.size} · ${lockTxt} · ${fechaHora}`;
+      if (!list.length) {
+        listEl.innerHTML = `<div class="msg" style="margin:0;">Sin faltantes acumulados.</div>`;
+        if (forceOpen) panel.style.display = "block";
+        return;
+      }
+      listEl.innerHTML = list.map((r) => {
+        const checked = selectedFaltantesKeys.has(r.sku) ? "checked" : "";
+        const adj = historyAdjustUnlocked && !r.fromOpenTurn
+          ? `<div class="faltantes-right">
+               <button type="button" class="sec adj-btn" data-adj-sku="${escapeHtml(r.sku)}" data-delta="-1">-1</button>
+               <button type="button" class="sec adj-btn" data-adj-sku="${escapeHtml(r.sku)}" data-delta="1">+1</button>
+             </div>`
+          : "";
+        return `<div class="faltantes-row">
+          <div class="faltantes-left">
+            <input type="checkbox" class="faltantes-chk" data-sku="${escapeHtml(r.sku)}" ${checked} />
+            <div style="min-width:0;"><b>${escapeHtml(r.name)}</b><div class="msg" style="margin:0;">${escapeHtml(r.fecha || fechaHora)} · SKU ${escapeHtml(r.sku)}</div></div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;"><span style="font-weight:700;color:#fca5a5;">-${Number(r.cantidad) || 0}</span>${adj}</div>
+        </div>`;
+      }).join("");
+      listEl.querySelectorAll(".faltantes-chk").forEach((chk) => {
+        chk.addEventListener("change", () => {
+          const sku = String(chk.getAttribute("data-sku") || "");
+          if (chk.checked) selectedFaltantesKeys.add(sku);
+          else selectedFaltantesKeys.delete(sku);
+          metaEl.textContent = `Acumulados: ${list.length} · Sel: ${selectedFaltantesKeys.size} · ${lockTxt} · ${fechaHora}`;
+        });
+      });
+      listEl.querySelectorAll("[data-adj-sku]").forEach((btn) => {
+        btn.addEventListener("click", () => applyPendingLossDelta(btn.getAttribute("data-adj-sku"), Number(btn.getAttribute("data-delta"))));
+      });
+      if (forceOpen) panel.style.display = "block";
+    }
+
+    function normCode(v) { return String(v || "").trim().replace(/^0+/, ""); }
+
+    function findItem(query) {
+      const q = String(query || "").trim().toLowerCase();
+      if (!q) return null;
+      const qNorm = normCode(q);
+      const list = Object.values(state.items);
+      const matchesCode = (it) => [it.code, ...(it.extraCodes || [])].filter(Boolean).some((c) => normCode(c) === qNorm || String(c).toLowerCase() === q);
+      return list.find((it) => String(it.sku).toLowerCase() === q || matchesCode(it)) || list.find((it) => String(it.name).toLowerCase().includes(q)) || null;
+    }
+
+    function registerSaleForItem(found) {
+      const it = state.items[found.sku];
+      if (!it) return false;
+      saleUndoStack.push({ sku: it.sku, prevSaldo: it.saldo, prevFisico: it.fisico, prevVentas: Number(it.ventas) || 0, prevCerrado: Boolean(it.cerradoEnTurno) });
+      if (it.cerradoEnTurno) {
+        showToast(`${it.sku} está cerrado (${getFamilyLabel(getItemFamily(it))}). No se registró venta.`);
+        el("statusMsg").textContent = `Bloqueado: ${it.sku} está cerrado en el turno.`;
+        return false;
+      }
+      it.ventas = (Number(it.ventas) || 0) + 1;
+      dismissedFaltantesSkus.delete(String(it.sku));
+      selectedSku = it.sku;
+      hideSearchResults();
+      el("activeBox").textContent = `Venta +1: ${it.sku} - ${it.name} (Ventas turno: ${it.ventas})`;
+      el("saldoInput").value = it.saldo;
+      el("fisicoInput").value = it.fisico ?? it.saldo;
+      saveState();
+      render();
+      el("statusMsg").textContent = `Venta registrada (+1) en ${it.sku}.`;
+      showToast(`Venta +1: ${it.sku}`);
+      return true;
+    }
+
+    function hideSearchResults() {
+      const box = el("searchResults");
+      if (!box) return;
+      box.style.display = "none";
+      box.innerHTML = "";
+    }
+
+    function renderSearchResults(raw) {
+      const box = el("searchResults");
+      if (!box) return;
+      const q = String(raw || "").replace(/[\r\n]+/g, "").trim().toLowerCase();
+      if (!q) { hideSearchResults(); return; }
+      const qNorm = normCode(q);
+      const matches = Object.values(state.items).filter((it) => {
+        const codes = [it.code, ...(it.extraCodes || [])].filter(Boolean);
+        return String(it.sku).toLowerCase().includes(q) || codes.some((c) => String(c).toLowerCase().includes(q) || (qNorm && normCode(c).includes(qNorm))) || String(it.name).toLowerCase().includes(q);
+      }).slice(0, 8);
+      if (!matches.length) {
+        box.innerHTML = `<div class="msg" style="padding:10px 12px;margin:0;">Sin coincidencias para "${escapeHtml(raw)}".</div>`;
+        box.style.display = "block";
+        return;
+      }
+      box.innerHTML = matches.map((it) => `<button type="button" class="search-opt" data-sku="${escapeHtml(it.sku)}">${escapeHtml(it.sku)} · ${escapeHtml(it.name)}<small>Cód: ${escapeHtml(it.code || "-")} · Saldo: ${Number(it.saldo) || 0}</small></button>`).join("");
+      box.style.display = "block";
+      box.querySelectorAll(".search-opt").forEach((btn) => btn.addEventListener("click", () => { el("scanInput").value = btn.getAttribute("data-sku"); selectQuery(btn.getAttribute("data-sku")); }));
+    }
+
+    function readScopeCloses() {
+      const raw = readStorageSafe(KEY_PREV_SCOPES, {});
+      return raw && typeof raw === "object" ? raw : {};
+    }
+
+    function readPreviousClose(scope = "total") {
+      const scopes = readScopeCloses();
+      if (scopes[scope] && Array.isArray(scopes[scope].items)) return { fecha: scopes[scope].fecha || null, items: scopes[scope].items, scope };
+      if (scope === "total") {
+        for (const k of [KEY_PREV, KEY_LEGACY_PREV]) {
+          const parsed = readStorageSafe(k, null);
+          if (parsed && (parsed.items || Array.isArray(parsed))) {
+            return { fecha: parsed.cierre || parsed.fecha || null, items: Array.isArray(parsed) ? parsed : Object.values(parsed.items || {}), scope: "total" };
+          }
+        }
+      }
+      return null;
+    }
+
+    function renderPrevConsult() {
+      const q = (el("prevSearch")?.value || "").trim().toLowerCase();
+      ["total", "cigarros", "energeticas", "vapers"].forEach((s) => el("prevScope" + s[0].toUpperCase() + s.slice(1))?.classList.toggle("active", prevScope === s));
+      el("prevFilterAll").classList.toggle("active", prevMode === "all");
+      el("prevFilterPending").classList.toggle("active", prevMode === "pending");
+      const data = readPreviousClose(prevScope);
+      if (!data || !data.items.length) {
+        el("prevMeta").textContent = "Sin conteo guardado aún.";
+        el("prevList").innerHTML = `<div class="empty-box">Al terminar un turno, aquí quedará la consulta del conteo anterior con su fecha.</div>`;
+        return;
+      }
+      el("prevMeta").textContent = `Cierre (${prevScope}): ${data.fecha ? new Date(data.fecha).toLocaleString("es-CL") : "Sin fecha"} · ${data.items.length} productos`;
+      const filtered = data.items.filter((it) => {
+        const ev = evalItem(it);
+        if (prevMode === "pending" && ev.estado === "OK") return false;
+        return !q || String(it.sku || "").toLowerCase().includes(q) || String(it.name || "").toLowerCase().includes(q);
+      });
+      el("prevList").innerHTML = filtered.length ? filtered.map((it) => {
+        const ev = evalItem(it);
+        const estado = ev.estado === "PEND" ? "PEND" : ev.cierre === "PERDIDA" ? `PÉRDIDA ${Math.abs(ev.diff)}` : ev.estado === "FALTA_TRANSFERIR" ? `FALTA TRANSFERIR +${ev.diff}` : "OK";
+        const cls = ev.estado === "PEND" ? "" : ev.cierre === "PERDIDA" ? "dif" : ev.estado === "FALTA_TRANSFERIR" ? "tr" : "ok";
+        return `<div class="item"><div><b>${escapeHtml(it.sku)}</b> · ${escapeHtml(it.name)}<div class="msg">Saldo: ${Number(it.saldo || 0)} | Físico: ${escapeHtml(it.fisico ?? "-")}</div></div><span class="tag ${cls}">${escapeHtml(estado)}</span></div>`;
+      }).join("") : `<div class="empty-box">Sin coincidencias en este filtro.</div>`;
+    }
+
+    function refreshHistBox() {
+      const box = el("histBox");
+      if (!box) return;
+      const it = selectedSku ? state.items[selectedSku] : null;
+      const r = it ? faltantesAcumulados.find((x) => String(x.sku) === String(selectedSku)) : null;
+      const qty = r ? Number(r.cantidad) || 0 : 0;
+      if (!it || !r || qty <= 0) { box.style.display = "none"; return; }
+      const saldoPos = Number(it.saldo) || 0;
+      el("histInfo").textContent = r.ignorar ? `Histórico pendiente: −${qty} · Resta INACTIVA · esperar ${saldoPos}` : `Histórico pendiente: −${qty} · esperar ${saldoPos - qty}`;
+      el("histIgnore").checked = Boolean(r.ignorar);
+      box.style.display = "block";
+    }
+
+    function render() {
+      const list = Object.values(state.items);
+      const contados = list.filter((x) => !x.cerradoEnTurno && x.fisico !== null && x.fisico !== undefined);
+      const faltantes = contados.filter((x) => evalItem(x).cierre === "PERDIDA");
+      el("kpiCat").textContent = list.filter((x) => !x.cerradoEnTurno && (x.fisico === null || x.fisico === undefined)).length;
+      el("kpiCnt").textContent = contados.length;
+      el("kpiDif").textContent = faltantes.reduce((acc, x) => acc + Math.abs(Number(evalItem(x).diff) || 0), 0);
+      if (el("listBadge")) el("listBadge").textContent = `BD ${list.length} SKUs`;
+      if (el("undoSaleBtn")) el("undoSaleBtn").disabled = saleUndoStack.length === 0;
+      if (el("fabSaleBtn")) {
+        el("fabSaleBtn").classList.toggle("active-mode", saleModeActive);
+        el("fabSaleBtn").textContent = saleModeActive ? "+ venta ON" : "+ venta";
+      }
+      const lockedFamNow = detectActiveFamilyFromTurn();
+      const closedCountsNow = getClosedFamilies();
+      if (el("reopenSkuBtn")) el("reopenSkuBtn").style.display = (lastClosedSku && state.items[lastClosedSku]?.cerradoEnTurno) ? "inline-block" : "none";
+
+      el("detailFilterPending")?.classList.toggle("active", detailMode === "pending");
+      el("detailFilterDiff")?.classList.toggle("active", detailMode === "diff");
+      el("detailFilterAll")?.classList.toggle("active", detailMode === "all");
+
+      const visibleList = list.filter((it) => {
+        const ev = evalItem(it);
+        if (detailMode === "pending") return !it.cerradoEnTurno && (it.fisico === null || it.fisico === undefined);
+        if (detailMode === "diff") return !it.cerradoEnTurno && (ev.cierre === "PERDIDA" || ev.estado === "FALTA_TRANSFERIR");
+        return true;
+      }).sort((a, b) => (CATALOG_ORDER_INDEX.get(String(a.sku)) ?? 9999) - (CATALOG_ORDER_INDEX.get(String(b.sku)) ?? 9999));
+
+      el("listBox").innerHTML = visibleList.length ? visibleList.map((it) => {
+        const ev = evalItem(it);
+        const badge = it.cerradoEnTurno ? `<span class="tag ok">CERRADO</span>` : ev.cierre === "PERDIDA" ? `<span class="tag dif">PÉRDIDA ${Math.abs(ev.diff)}</span>` : ev.estado === "FALTA_TRANSFERIR" ? `<span class="tag tr">FALTA TRANSFERIR +${ev.diff}</span>` : it.fisico !== null ? `<span class="tag ok">OK</span>` : `<span class="tag">PEND</span>`;
+        return `<div class="item"><div><b>${escapeHtml(it.sku)}</b> · ${escapeHtml(it.name)}<div class="msg">Saldo: ${it.saldo} | Físico: ${it.fisico ?? "-"}${it.ventas ? ` | Ventas: ${it.ventas}` : ""}</div></div>${badge}</div>`;
+      }).join("") : `<div class="msg">Sin ítems en este filtro.</div>`;
+
+      renderPrevConsult();
+      refreshHistBox();
+    }
+
+    function selectQuery(raw) {
+      const clean = String(raw || "").replace(/[\r\n]+/g, "").trim();
+      if (!clean) return;
+      const found = findItem(clean);
+      if (!found) { el("activeBox").textContent = `No encontrado: ${clean}`; return; }
+      const itemFam = getItemFamily(found);
+      const lockedFam = detectActiveFamilyFromTurn();
+
+      if (found.cerradoEnTurno) {
+        lastClosedSku = found.sku;
+        selectedSku = null;
+        hideSearchResults();
+        el("activeBox").textContent = `CERRADO: ${found.sku} - ${found.name} (${getFamilyLabel(itemFam)}). No se reabre para reconteo.`;
+        el("statusMsg").textContent = `SKU ${found.sku} pertenece a ${getFamilyLabel(itemFam)} y ya está cerrado en el turno.`;
+        showToast(`SKU ${found.sku} ya está cerrado (${getFamilyLabel(itemFam)})`);
+        saleModeActive = false;
+        el("scanInput").value = "";
+        render();
+        focusScanInput({ force: true });
+        return;
+      }
+
+      if (lockedFam && itemFam !== lockedFam) {
+        // Aviso NO bloqueante: solo informa; el flujo (seleccionar o + venta) sigue normal.
+        const warnMsg = `Aviso: ${found.sku} pertenece a ${getFamilyLabel(itemFam)} (activo: ${getFamilyLabel(lockedFam)}).`;
+        el("statusMsg").textContent = warnMsg;
+        showToast(warnMsg);
+      }
+
+      if (saleModeActive) {
+        registerSaleForItem(found);
+        saleModeActive = false;
+        el("scanInput").value = "";
+        render();
+        focusScanInput({ force: true });
+        return;
+      }
+
+      selectedSku = found.sku;
+      hideSearchResults();
+      el("activeBox").textContent = `Seleccionado: ${found.name}`;
+      el("saldoInput").value = found.saldo;
+      el("fisicoInput").value = found.fisico ?? ((Number(found.saldo) || 0) - pendingLossFor(found.sku));
+      refreshHistBox();
+      el("fisicoInput").focus();
+      el("fisicoInput").select();
+    }
+
+    function parseLine(line) {
+      const sep = line.includes("|") ? "|" : line.includes("\t") ? "\t" : line.includes(";") ? ";" : ",";
+      const parts = line.split(sep).map((s) => s.trim());
+      if (parts.length >= 4) return { sku: parts[0], code: parts[1], name: parts[2] || parts[0], saldo: Number(parts[3] || 0) };
+      if (parts.length === 3) return { sku: parts[0], code: "", name: parts[1] || parts[0], saldo: Number(parts[2] || 0) };
+      return { sku: parts[0], code: "", name: parts[0], saldo: Number(parts[1] || 0) };
+    }
+
+    function applyCatalog(replaceAll) {
+      const lines = el("loadArea").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (!lines.length) return;
+      if (replaceAll) { state.items = {}; selectedSku = null; activeFamilyLock = null; hideSearchResults(); el("activeBox").textContent = "Sin producto seleccionado."; }
+      let count = 0;
+      for (const line of lines) {
+        const row = parseLine(line);
+        if (!row.sku) continue;
+        const prevItem = state.items[row.sku];
+        const baseFallback = BASE_CATALOG_146.find(([sku]) => String(sku) === String(row.sku));
+        state.items[row.sku] = {
+          sku: row.sku,
+          code: row.code || prevItem?.code || baseFallback?.[1] || "",
+          extraCodes: prevItem?.extraCodes || baseFallback?.[4] || [],
+          name: row.name,
+          saldo: Number.isFinite(row.saldo) ? row.saldo : 0,
+          fisico: replaceAll ? null : (prevItem?.fisico ?? null),
+          ventas: replaceAll ? 0 : (prevItem?.ventas ?? 0),
+          cerradoEnTurno: !replaceAll && Boolean(prevItem?.cerradoEnTurno)
+        };
+        count++;
+      }
+      loadedListCount = Object.keys(state.items).length;
+      state.loadedListCount = loadedListCount;
+      saveState();
+      render();
+      el("statusMsg").textContent = `Lista cargada (${count} líneas). Ítems cerrados protegidos sin reabrir.`;
+    }
+
+    el("fabSaleBtn")?.addEventListener("click", () => {
+      saleModeActive = !saleModeActive;
+      render();
+      showToast(saleModeActive ? "Modo + venta ACTIVADO: cada pistoleo marca 1 venta" : "Modo + venta desactivado");
+      el("scanInput")?.focus();
+    });
+
+    el("scanInput").addEventListener("input", (e) => {
+      const val = e.target.value;
+      if (val.includes("\n") || val.includes("\r")) {
+        const clean = val.replace(/[\r\n]+/g, "").trim();
+        e.target.value = clean;
+        selectQuery(clean);
+        return;
+      }
+      renderSearchResults(val);
+    });
+
+    el("scanInput").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") { e.preventDefault(); selectQuery(el("scanInput").value); }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest("#scanInput") && !e.target.closest("#searchResults")) hideSearchResults();
+    });
+
+    el("saveBtn").addEventListener("click", () => {
+      if (!selectedSku || !state.items[selectedSku]) return;
+      const it = state.items[selectedSku];
+      saleUndoStack.push({ sku: it.sku, prevSaldo: it.saldo, prevFisico: it.fisico, prevVentas: Number(it.ventas) || 0, prevCerrado: Boolean(it.cerradoEnTurno) });
+      it.saldo = Number.isFinite(Number(el("saldoInput").value)) ? Number(el("saldoInput").value) : 0;
+      it.fisico = Math.max(0, Number(el("fisicoInput").value || 0));
+      it.cerradoEnTurno = false;
+      dismissedFaltantesSkus.delete(String(it.sku));
+      saveState();
+      saveFaltantesAcumulados();
+      render();
+      el("statusMsg").textContent = `Guardado ${it.sku} (${it.fisico}).`;
+      showToast(`Guardado ${it.sku}`);
+      el("scanInput").value = "";
+      focusScanInput({ force: true });
+    });
+
+    el("undoSaleBtn")?.addEventListener("click", () => {
+      const last = saleUndoStack.pop();
+      if (!last || !state.items[last.sku]) return;
+      const it = state.items[last.sku];
+      it.saldo = last.prevSaldo; it.fisico = last.prevFisico; it.ventas = last.prevVentas; it.cerradoEnTurno = last.prevCerrado;
+      saveState(); render(); showToast(`Deshecho ${last.sku}`);
+    });
+
+    el("loadMergeBtn").addEventListener("click", () => { applyCatalog(false); el("loadCard")?.classList.add("minimized"); el("toggleLoadCardBtn").style.display = "inline-block"; el("toggleLoadCardBtn").textContent = "Expandir"; });
+    el("toggleLoadCardBtn")?.addEventListener("click", () => {
+      const min = el("loadCard")?.classList.toggle("minimized");
+      el("toggleLoadCardBtn").textContent = min ? "Expandir" : "Minimizar";
+    });
+    el("loadReplaceBtn").addEventListener("click", () => {
+      const lines = el("loadArea").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+      if (lines.length) { applyCatalog(true); return; }
+      activeFamilyLock = null;
+      state = { inicio: new Date().toISOString(), items: {}, loadedListCount: 0 };
+      selectedSku = null; saleUndoStack = [];
+      saveState(); render();
+      showToast("App vaciada.");
+    });
+
+    el("toggleAdjustLockBtn")?.addEventListener("click", async () => {
+      if (historyAdjustUnlocked) { lockHistoryAdjustModule(false); renderFaltantesPanel(true); return; }
+      const clave = await askPassword("Clave para ajustar el histórico:");
+      if (clave !== CLAVE_BORRAR_FALTANTES) { showToast("Clave incorrecta."); return; }
+      historyAdjustUnlocked = true;
+      showToast("Ajuste de histórico desbloqueado.");
+      renderFaltantesPanel(true);
+    });
+
+    el("waBtn").addEventListener("click", () => {
+      const panel = el("faltantesPanel");
+      if (panel.style.display !== "none") { panel.style.display = "none"; lockHistoryAdjustModule(true); return; }
+      lockHistoryAdjustModule(true);
+      renderFaltantesPanel(true);
+    });
+
+    el("closeFaltantesPanelBtn")?.addEventListener("click", () => { el("faltantesPanel").style.display = "none"; lockHistoryAdjustModule(true); });
+
+    el("histIgnore")?.addEventListener("change", (e) => {
+      const r = selectedSku ? faltantesAcumulados.find((x) => String(x.sku) === String(selectedSku)) : null;
+      if (!r) return;
+      r.ignorar = Boolean(e.target.checked);
+      saveFaltantesAcumulados(); render(); refreshHistBox();
+    });
+
+    el("deleteSelectedFaltantesBtn")?.addEventListener("click", async () => {
+      if (!selectedFaltantesKeys.size) { showToast("Marca al menos un faltante para borrar."); return; }
+      const clave = await askPassword("Clave para borrar del histórico:");
+      if (clave !== CLAVE_BORRAR_FALTANTES) { showToast("Clave incorrecta."); return; }
+      const keySet = new Set(Array.from(selectedFaltantesKeys).map(String));
+      faltantesAcumulados = faltantesAcumulados.filter((r) => !keySet.has(String(r.sku)));
+      keySet.forEach((k) => dismissedFaltantesSkus.add(k));
+      selectedFaltantesKeys.clear();
+      saveFaltantesAcumulados(); render(); renderFaltantesPanel(true);
+      showToast("Faltantes seleccionados borrados.");
+    });
+
+    el("copyFaltantesBtn")?.addEventListener("click", () => {
+      const list = getAllAccumulatedFaltantes();
+      if (!list.length) { showToast("No hay faltantes para copiar."); return; }
+      const text = list.map((r) => `${r.fecha || ""} | ${r.name} | -${Number(r.cantidad) || 0}`).join("\n");
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      let copied = false;
+      try { copied = Boolean(document.execCommand("copy")); } catch (_) {}
+      document.body.removeChild(ta);
+      showToast(copied ? "Listado copiado." : "No se pudo copiar.");
+    });
+
+    el("closeBtn").addEventListener("click", () => {
+      lockHistoryAdjustModule(true);
+      const cierreIso = new Date().toISOString();
+      const allItems = Object.values(state.items || {});
+      const scopes = readScopeCloses();
+      const countedFamilies = new Set();
+      for (const fam of ["cigarros", "energeticas", "vapers"]) {
+        const activeFamItems = allItems.filter((it) => getItemFamily(it) === fam && !it.cerradoEnTurno && ((it.fisico !== null && it.fisico !== undefined) || (Number(it.ventas) || 0) > 0));
+        if (activeFamItems.length) {
+          countedFamilies.add(fam);
+          const merged = new Map((scopes[fam]?.items || []).map((it) => [String(it.sku), it]));
+          for (const snap of activeFamItems.map(buildCloseSnapshotItem)) merged.set(String(snap.sku), snap);
+          scopes[fam] = { fecha: cierreIso, items: Array.from(merged.values()) };
+        }
+      }
+      if (!countedFamilies.size) { showToast("No hay movimientos para cerrar el turno."); return; }
+      const itemsToClose = allItems.filter((it) => countedFamilies.has(getItemFamily(it)) && !it.cerradoEnTurno && ((it.fisico !== null && it.fisico !== undefined) || (Number(it.ventas) || 0) > 0));
+      const snapshotsToClose = itemsToClose.map(buildCloseSnapshotItem);
+      const mergedTotal = new Map((scopes.total?.items || []).map((it) => [String(it.sku), it]));
+      for (const snap of snapshotsToClose) mergedTotal.set(String(snap.sku), snap);
+      scopes.total = { fecha: cierreIso, items: Array.from(mergedTotal.values()) };
+      writeStorageSafe(KEY_PREV_SCOPES, JSON.stringify(scopes));
+      writeStorageSafe(KEY_PREV, JSON.stringify({ cierre: cierreIso, items: Object.fromEntries(snapshotsToClose.map((it) => [it.sku, it])) }));
+      upsertFaltantesFromItems(itemsToClose, cierreIso, `${cierreIso}|${Array.from(countedFamilies).sort().join(",")}`);
+      for (const it of itemsToClose) {
+        state.items[it.sku] = { ...it, fisico: null, ventas: 0, cerradoEnTurno: true };
+      }
+      if (countedFamilies.size === 1) activeFamilyLock = Array.from(countedFamilies)[0];
+      selectedSku = null;
+      saveState(); render();
+      if (el("faltantesPanel").style.display !== "none") renderFaltantesPanel(true);
+      showToast("Turno cerrado (saldo conservado)");
+      focusScanInput({ force: true });
+    });
+
+    el("exportJsonBtn")?.addEventListener("click", () => {
+      const payload = { version: 2, exportedAt: new Date().toISOString(), state, prevScopes: readScopeCloses(), faltantesAcumulados };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `inventario_zebra_respaldo_${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showToast("Respaldo JSON exportado.");
+    });
+
+    el("importJsonBtn")?.addEventListener("click", () => el("importJsonInput")?.click());
+    el("importJsonInput")?.addEventListener("change", async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const data = JSON.parse(await f.text());
+        if (!data?.state?.items) { showToast("JSON inválido."); return; }
+        state = { inicio: data.state.inicio || new Date().toISOString(), items: data.state.items, loadedListCount: Object.keys(data.state.items).length };
+        faltantesAcumulados = sanitizeFaltantesList(data.faltantesAcumulados);
+        saveState(); saveFaltantesAcumulados(); render();
+        showToast("Respaldo JSON importado.");
+      } catch (_) { showToast("No se pudo importar el JSON."); }
+      e.target.value = "";
+    });
+
+    el("prevScopeTotal")?.addEventListener("click", () => { prevScope = "total"; renderPrevConsult(); });
+    el("prevScopeCigarros")?.addEventListener("click", () => { prevScope = "cigarros"; renderPrevConsult(); });
+    el("prevScopeEnergeticas")?.addEventListener("click", () => { prevScope = "energeticas"; renderPrevConsult(); });
+    el("prevScopeVapers")?.addEventListener("click", () => { prevScope = "vapers"; renderPrevConsult(); });
+    el("prevFilterAll")?.addEventListener("click", () => { prevMode = "all"; renderPrevConsult(); });
+    el("prevFilterPending")?.addEventListener("click", () => { prevMode = "pending"; renderPrevConsult(); });
+    el("prevSearch")?.addEventListener("input", renderPrevConsult);
+
+    el("reopenSkuBtn")?.addEventListener("click", async () => {
+      if (lastClosedSku && state.items[lastClosedSku]) await reopenClosedSkuWithPassword(state.items[lastClosedSku]);
+    });
+
+    el("detailFilterPending")?.addEventListener("click", () => { detailMode = "pending"; render(); });
+    el("detailFilterDiff")?.addEventListener("click", () => { detailMode = "diff"; render(); });
+    el("detailFilterAll")?.addEventListener("click", () => { detailMode = "all"; render(); });
+
+    function focusScanInput({ force = false } = {}) {
+      const scanEl = el("scanInput");
+      if (!scanEl) return;
+      const active = document.activeElement;
+      if (!force && active && active !== scanEl && ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName)) return;
+      requestAnimationFrame(() => { try { scanEl.focus({ preventScroll: true }); } catch (_) { scanEl.focus(); } });
+    }
+
+    (function setupScanKeyboard() {
+      const si = el("scanInput");
+      if (!si) return;
+      let kbOn = false, refocusing = false;
+      si.addEventListener("click", () => {
+        if (kbOn) return;
+        kbOn = true; refocusing = true;
+        si.setAttribute("inputmode", "text"); si.blur(); si.focus();
+        refocusing = false;
+      });
+      si.addEventListener("blur", () => { if (!refocusing) { kbOn = false; si.setAttribute("inputmode", "none"); } });
+      si.addEventListener("keydown", (e) => { if (e.key === "Enter") { kbOn = false; si.setAttribute("inputmode", "none"); } });
+    })();
+
+    syncHistoryLockButton();
+    el("detailFilterDiff")?.classList.add("active");
+    el("detailFilterPending")?.classList.remove("active");
+    el("detailFilterAll")?.classList.remove("active");
+    render();
+    focusScanInput({ force: true });
+  </script>
+</body>
+</html>
