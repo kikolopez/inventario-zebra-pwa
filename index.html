@@ -680,7 +680,7 @@
       selectedSku = it.sku;
       el("activeBox").textContent = `Seleccionado: ${it.name}`;
       el("saldoInput").value = it.saldo;
-      el("fisicoInput").value = it.fisico ?? ((Number(it.saldo) || 0) - pendingLossFor(it.sku));
+      el("fisicoInput").value = it.fisico ?? 0;
       saveState();
       render();
       showToast(`Reabierto ${it.sku} (${getFamilyLabel(getItemFamily(it))}).`);
@@ -862,7 +862,7 @@
       hideSearchResults();
       el("activeBox").textContent = `Venta +1: ${it.sku} - ${it.name} (Ventas turno: ${it.ventas})`;
       el("saldoInput").value = it.saldo;
-      el("fisicoInput").value = it.fisico ?? it.saldo;
+      el("fisicoInput").value = it.fisico ?? 0;
       saveState();
       render();
       el("statusMsg").textContent = `Venta registrada (+1) en ${it.sku}.`;
@@ -1034,7 +1034,7 @@
       hideSearchResults();
       el("activeBox").textContent = `Seleccionado: ${found.name}`;
       el("saldoInput").value = found.saldo;
-      el("fisicoInput").value = found.fisico ?? ((Number(found.saldo) || 0) - pendingLossFor(found.sku));
+      el("fisicoInput").value = found.fisico ?? 0;
       refreshHistBox();
       focusConteo();
     }
@@ -1084,8 +1084,22 @@
       el("scanInput")?.focus();
     });
 
+    // Autoselección: si el código llega "de golpe" (lector) y coincide exacto con un SKU/código, se selecciona solo.
+    let scanAutoTimer = null, scanLastInputAt = 0, scanBurst = 0;
+    function cancelScanAuto() { if (scanAutoTimer) { clearTimeout(scanAutoTimer); scanAutoTimer = null; } }
+    function findExactItem(query) {
+      const q = String(query || "").trim().toLowerCase();
+      if (!q) return null;
+      const qNorm = normCode(q);
+      const byCode = (it) => [it.code, ...(it.extraCodes || [])].filter(Boolean).some((c) => normCode(c) === qNorm || String(c).toLowerCase() === q);
+      return Object.values(state.items).find((it) => String(it.sku).toLowerCase() === q || byCode(it)) || null;
+    }
+
     el("scanInput").addEventListener("input", (e) => {
       const val = e.target.value;
+      const now = Date.now();
+      scanBurst = (now - scanLastInputAt) < 50 ? scanBurst + 1 : 1;
+      scanLastInputAt = now;
       if (val.includes("\n") || val.includes("\r")) {
         const clean = val.replace(/[\r\n]+/g, "").trim();
         e.target.value = clean;
@@ -1093,10 +1107,19 @@
         return;
       }
       renderSearchResults(val);
+      cancelScanAuto();
+      const typed = val.trim();
+      if (scanBurst >= 5 && typed.length >= 6 && findExactItem(typed)) {
+        scanAutoTimer = setTimeout(() => {
+          scanAutoTimer = null;
+          const si = el("scanInput");
+          if (document.activeElement === si && si.value.trim() === typed) selectQuery(typed);
+        }, 120);
+      }
     });
 
     el("scanInput").addEventListener("keydown", (e) => {
-      if (e.key === "Enter") { e.preventDefault(); selectQuery(el("scanInput").value); }
+      if (e.key === "Enter") { e.preventDefault(); cancelScanAuto(); selectQuery(el("scanInput").value); }
     });
 
     document.addEventListener("click", (e) => {
