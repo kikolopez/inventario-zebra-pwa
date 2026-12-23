@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagnóstico de instalación</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#0f172a">
+<style>
+  body{margin:0;padding:14px;background:#0f172a;color:#e2e8f0;font-family:system-ui,sans-serif;font-size:16px}
+  h1{font-size:20px;margin:0 0 6px} h2{font-size:16px;margin:18px 0 6px}
+  #sub{margin:0 0 12px;color:#94a3b8}
+  .row{padding:8px 10px;margin:6px 0;border-radius:8px;background:#1e293b;border-left:6px solid #64748b;word-break:break-word}
+  .row.ok{border-left-color:#22c55e} .row.bad{border-left-color:#ef4444;background:#3b1d24} .row.info{border-left-color:#38bdf8}
+  .row b{margin-right:6px} .row small{display:block;margin-top:3px;color:#94a3b8;font-size:13px}
+  button{width:100%;padding:16px;font-size:18px;font-weight:700;border:0;border-radius:10px;background:#38bdf8;color:#0f172a;margin:12px 0}
+  textarea{width:100%;box-sizing:border-box;background:#0b1220;color:#e2e8f0;border:1px solid #334155;border-radius:8px;padding:8px;font-size:12px}
+</style>
+</head>
+<body>
+<h1>Diagnóstico de instalación</h1>
+<p id="sub">Revisando…</p>
+<div id="list"></div>
+<button id="installBtn" hidden>Instalar la app ahora</button>
+<h2>Resultado (para copiar o fotografiar)</h2>
+<textarea id="out" readonly rows="12"></textarea>
+<script>
+(function () {
+  var rows = [], list = document.getElementById("list"), out = document.getElementById("out");
+  var deferred = null, fails = 0;
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+  function add(ok, title, detail) {
+    var tag = ok === true ? "OK" : ok === false ? "FALLA" : "INFO";
+    if (ok === false) fails++;
+    rows.push(tag + (tag === "OK" ? "    " : tag === "INFO" ? "  " : " ") + title + (detail ? " — " + detail : ""));
+    var d = document.createElement("div");
+    d.className = "row " + (ok === true ? "ok" : ok === false ? "bad" : "info");
+    d.innerHTML = "<b>" + tag + "</b>" + esc(title) + (detail ? "<small>" + esc(detail) + "</small>" : "");
+    list.appendChild(d);
+    out.value = rows.join("\n");
+  }
+  function pngSize(buf) {
+    var v = new DataView(buf);
+    if (buf.byteLength < 24 || v.getUint32(0) !== 0x89504E47) return null;
+    return [v.getUint32(16), v.getUint32(20)];
+  }
+  function abs(u) { return new URL(u, location.href).href; }
+  function sleep(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); deferred = e; });
+  window.addEventListener("appinstalled", function () { add(true, "La app se instaló"); });
+
+  async function run() {
+    add(window.isSecureContext, "Conexión segura (HTTPS)", location.protocol + "//" + location.host);
+    var chrome = (navigator.userAgent.match(/Chrome\/[\d.]+/) || [navigator.userAgent])[0];
+    add(null, "Navegador", chrome);
+    var standalone = window.matchMedia && matchMedia("(display-mode: standalone)").matches;
+    add(null, "Cómo está abierta esta página", standalone ? "ya como app instalada" : "en el navegador");
+
+    var link = document.querySelector('link[rel="manifest"]');
+    add(!!link, "Enlace al manifest en la página", link ? link.href : 'no hay <link rel="manifest">');
+    var m = null, mUrl = link ? link.href : null;
+    if (link) {
+      try {
+        var r = await fetch(mUrl, { cache: "no-store" });
+        add(r.ok, "Manifest se descarga", "HTTP " + r.status + " · " + (r.headers.get("content-type") || "sin tipo"));
+        var t = await r.text();
+        try { m = JSON.parse(t); add(true, "Manifest es JSON válido"); }
+        catch (e) { add(false, "Manifest es JSON válido", e.message); }
+      } catch (e) { add(false, "Manifest se descarga", e.message); }
+    }
+    if (m) {
+      add(!!(m.name || m.short_name), "Nombre de la app", m.name || m.short_name || "falta name y short_name");
+      add(["standalone", "fullscreen", "minimal-ui"].indexOf(m.display) >= 0, "Modo de pantalla (display)", String(m.display));
+      var st = null, sc = null;
+      try { st = new URL(m.start_url || ".", mUrl); sc = new URL(m.scope || ".", mUrl); } catch (e) {}
+      add(!!st && st.origin === location.origin && st.href.indexOf(sc.href) === 0, "start_url está dentro del scope",
+          st ? st.href + " | scope " + sc.href : "valores inválidos");
+      var icons = Array.isArray(m.icons) ? m.icons : [];
+      add(icons.length > 0, "Íconos declarados", icons.length + " íconos");
+      var anyBig = false;
+      for (var i = 0; i < icons.length; i++) {
+        var ic = icons[i], u = new URL(ic.src, mUrl).href;
+        try {
+          var ri = await fetch(u, { cache: "no-store" });
+          if (!ri.ok) { add(false, "Ícono " + ic.src, "HTTP " + ri.status + " (no existe en esa ruta)"); continue; }
+          var dim = pngSize(await ri.arrayBuffer());
+          var decl = String(ic.sizes || ""), real = dim ? dim[0] + "x" + dim[1] : "no es un PNG válido";
+          var purpose = ic.purpose || "any";
+          add(!!dim && decl.split(" ").indexOf(real) >= 0, "Ícono " + ic.src, "declarado " + decl + " · real " + real + " · purpose " + purpose);
+          if (dim && purpose.split(" ").indexOf("any") >= 0 && Math.min(dim[0], dim[1]) >= 192) anyBig = true;
+        } catch (e) { add(false, "Ícono " + ic.src, e.message); }
+      }
+      add(anyBig, 'Hay un ícono "any" de 192 px o más');
+    }
+
+    if (!("serviceWorker" in navigator)) {
+      add(false, "Este navegador soporta Service Worker");
+    } else {
+      try {
+        var reg = await navigator.serviceWorker.register(abs("./sw.js"), { scope: abs("./") });
+        await Promise.race([navigator.serviceWorker.ready, sleep(6000)]);
+        var w = reg.active || reg.waiting || reg.installing;
+        add(!!w && w.state === "activated", "Service Worker activo", "scope " + reg.scope + " · estado " + (w ? w.state : "sin worker"));
+      } catch (e) { add(false, "Service Worker se registra", e.message); }
+      try {
+        var rs = await fetch(abs("./sw.js"), { cache: "no-store" });
+        var code = await rs.text();
+        add(rs.ok && /addEventListener\(\s*['"]fetch['"]/.test(code), "sw.js existe y tiene manejador fetch", "HTTP " + rs.status);
+      } catch (e) { add(false, "sw.js se descarga", e.message); }
+    }
+
+    var waited = 0;
+    while (!deferred && waited < 6000) { await sleep(300); waited += 300; }
+    var btn = document.getElementById("installBtn");
+    if (deferred) {
+      add(true, "Chrome SÍ considera instalable esta app", "toca el botón azul para instalarla");
+      btn.hidden = false;
+      btn.onclick = async function () {
+        deferred.prompt();
+        var c = await deferred.userChoice;
+        add(null, "Resultado de la instalación", c.outcome);
+      };
+    } else if (standalone) {
+      add(null, "Ya está abierta como app instalada");
+    } else {
+      add(false, "Chrome NO ofreció instalar", "si todo lo de arriba está OK, puede estar ya instalada, o el equipo bloquea instalar apps web por política del administrador");
+    }
+    document.getElementById("sub").textContent = fails ? fails + " problema(s) encontrados. Mira las filas rojas." : "Sin problemas encontrados en los archivos.";
+  }
+  run().catch(function (e) { add(false, "Error del diagnóstico", e.message); });
+})();
+</script>
+</body>
+</html>
