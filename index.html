@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0f172a">
+  <link rel="icon" type="image/png" href="icon-192.png">
+  <link rel="apple-touch-icon" href="icon-192.png">
   <title>Inventario Zebra v3_4</title>
   <style>
     :root {
@@ -255,7 +259,7 @@
     </div>
   </div>
     <!-- Botón flotante de venta rápida -->
-    <button type="button" id="fabSaleBtn" class="fab-sale" title="Activar/desactivar modo venta (cada pistoleo marca 1 venta)">+ venta</button>
+    <button type="button" id="fabSaleBtn" class="fab-sale" title="Activar/desactivar modo venta (el próximo pistoleo marca 1 venta)">+ venta</button>
   </div>
 
   <!-- Modal de clave para reapertura y ajustes -->
@@ -1032,8 +1036,7 @@
       el("saldoInput").value = found.saldo;
       el("fisicoInput").value = found.fisico ?? ((Number(found.saldo) || 0) - pendingLossFor(found.sku));
       refreshHistBox();
-      el("fisicoInput").focus();
-      el("fisicoInput").select();
+      focusConteo();
     }
 
     function parseLine(line) {
@@ -1047,7 +1050,7 @@
     function applyCatalog(replaceAll) {
       const lines = el("loadArea").value.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
       if (!lines.length) return;
-      if (replaceAll) { state.items = {}; selectedSku = null; activeFamilyLock = null; hideSearchResults(); el("activeBox").textContent = "Sin producto seleccionado."; }
+      if (replaceAll) { state.items = {}; clearSelection(); activeFamilyLock = null; hideSearchResults(); }
       let count = 0;
       for (const line of lines) {
         const row = parseLine(line);
@@ -1071,12 +1074,13 @@
       saveState();
       render();
       el("statusMsg").textContent = `Lista cargada (${count} líneas). Ítems cerrados protegidos sin reabrir.`;
+      focusScanInput({ force: true });
     }
 
     el("fabSaleBtn")?.addEventListener("click", () => {
       saleModeActive = !saleModeActive;
       render();
-      showToast(saleModeActive ? "Modo + venta ACTIVADO: cada pistoleo marca 1 venta" : "Modo + venta desactivado");
+      showToast(saleModeActive ? "Modo + venta ACTIVADO: el próximo pistoleo marca 1 venta" : "Modo + venta desactivado");
       el("scanInput")?.focus();
     });
 
@@ -1113,6 +1117,7 @@
       el("statusMsg").textContent = `Guardado ${it.sku} (${it.fisico}).`;
       showToast(`Guardado ${it.sku}`);
       el("scanInput").value = "";
+      clearSelection();
       focusScanInput({ force: true });
     });
 
@@ -1218,7 +1223,7 @@
         state.items[it.sku] = { ...it, fisico: null, ventas: 0, cerradoEnTurno: true };
       }
       if (countedFamilies.size === 1) activeFamilyLock = Array.from(countedFamilies)[0];
-      selectedSku = null;
+      clearSelection();
       saveState(); render();
       if (el("faltantesPanel").style.display !== "none") renderFaltantesPanel(true);
       showToast("Turno cerrado (saldo conservado)");
@@ -1268,6 +1273,26 @@
     el("detailFilterDiff")?.addEventListener("click", () => { detailMode = "diff"; render(); });
     el("detailFilterAll")?.addEventListener("click", () => { detailMode = "all"; render(); });
 
+    // Deja la tarjeta de conteo en blanco (sin producto), como al abrir la app
+    function clearSelection() {
+      selectedSku = null;
+      el("saldoInput").value = "0";
+      el("fisicoInput").value = "0";
+      el("activeBox").textContent = "Sin producto seleccionado.";
+      refreshHistBox();
+    }
+
+    // Lleva el foco a Conteo físico de forma robusta (aunque el teclado del buscador estuviera abierto)
+    function focusConteo() {
+      const f = el("fisicoInput");
+      if (!f) return;
+      const go = () => { if (selectedSku) { f.focus(); f.select(); } };
+      try { el("scanInput")?.blur(); } catch (_) {}
+      go();
+      requestAnimationFrame(go);
+      setTimeout(go, 80);
+    }
+
     function focusScanInput({ force = false } = {}) {
       const scanEl = el("scanInput");
       if (!scanEl) return;
@@ -1296,6 +1321,13 @@
     el("detailFilterAll")?.classList.remove("active");
     render();
     focusScanInput({ force: true });
+  </script>
+<script>
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", function () {
+        navigator.serviceWorker.register("./sw.js", { scope: "./" }).catch(function () {});
+      });
+    }
   </script>
 </body>
 </html>
